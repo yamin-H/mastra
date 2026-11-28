@@ -1353,6 +1353,21 @@ export function createKnowledgePageStoreTests(createStore: () => Promise<Knowled
         expect(await ids('off 50%')).toHaveLength(2);
       });
 
+      it('matches a non-ASCII capital in a page name', async () => {
+        const acme = await scope('org:acme', ORG);
+        const area = await page(acme.id, 'Área financeira');
+        const refund = await page(acme.id, 'Возврат средств');
+        const r = read(['org:acme']);
+        const ids = async (query: string) =>
+          (await store.searchPages({ query, read: r })).map(
+            (hit: Awaited<ReturnType<typeof store.searchPages>>[number]) =>
+              hit.type === 'page' ? hit.page.id : hit.note.id,
+          );
+        expect(await ids('área')).toEqual([area.id]);
+        expect(await ids('ÁREA')).toEqual([area.id]);
+        expect(await ids('возврат')).toEqual([refund.id]);
+      });
+
       describe('activity date range (stores reporting supportsActivityDateRange)', () => {
         const dated = () => store.getCapabilities().supportsActivityDateRange === true;
         /** Writes each event at a chosen wall-clock time; ULIDs stay monotonic, so a step back puts id order against createdAt order. */

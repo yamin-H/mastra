@@ -1541,17 +1541,16 @@ export class LibSQLKnowledgePages implements KnowledgePageStore {
     const scopeFilter = input.scopeIds ? ` AND p.scopeId IN (SELECT value FROM json_each(?))` : '';
     const scopeArgs: InValue[] = input.scopeIds ? [jsonList(input.scopeIds)] : [];
     const field = (column: string) => `lower(COALESCE(${column}, '')) LIKE ? ESCAPE '='`;
-    const pageMatch = words
-      .map(() => `(${field('p.name')} OR ${field('p.description')} OR ${field('p.body')})`)
-      .join(' OR ');
+    const nameField = `COALESCE(p.canonicalName, '') LIKE ? ESCAPE '='`;
+    const pageMatch = words.map(() => `(${nameField} OR ${field('p.description')} OR ${field('p.body')})`).join(' OR ');
     const pageScore = words
       .map(
         () =>
-          `(CASE WHEN ${field('p.name')} THEN ${KNOWLEDGE_SEARCH_WEIGHTS.name} WHEN ${field('p.description')} THEN ${KNOWLEDGE_SEARCH_WEIGHTS.description} WHEN ${field('p.body')} THEN ${KNOWLEDGE_SEARCH_WEIGHTS.body} ELSE 0 END)`,
+          `(CASE WHEN ${nameField} THEN ${KNOWLEDGE_SEARCH_WEIGHTS.name} WHEN ${field('p.description')} THEN ${KNOWLEDGE_SEARCH_WEIGHTS.description} WHEN ${field('p.body')} THEN ${KNOWLEDGE_SEARCH_WEIGHTS.body} ELSE 0 END)`,
       )
       .join(' + ');
     const pageCount = words
-      .map(() => `(CASE WHEN ${field('p.name')} OR ${field('p.description')} OR ${field('p.body')} THEN 1 ELSE 0 END)`)
+      .map(() => `(CASE WHEN ${nameField} OR ${field('p.description')} OR ${field('p.body')} THEN 1 ELSE 0 END)`)
       .join(' + ');
     const triple = likes.flatMap(like => [like, like, like]);
     const pageRows = await this.#query(
